@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>德國行人穿越設施判斷工具</title>
+
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif;
+      background: #f4f4f4;
+      margin: 0;
+      padding: 32px;
+      color: #222;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 16px;
+      padding: 32px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+    }
+
+    h1 {
+      margin-top: 0;
+      font-size: 28px;
+    }
+
+    .description {
+      line-height: 1.7;
+      color: #555;
+      margin-bottom: 32px;
+    }
+
+    .control-group {
+      margin-bottom: 28px;
+    }
+
+    label {
+      display: block;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+    }
+
+    .value {
+      font-size: 18px;
+      font-weight: 700;
+      color: #0f766e;
+    }
+
+    .speed-options {
+      display: flex;
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .speed-options button {
+      flex: 1;
+      padding: 12px;
+      border: 1px solid #ccc;
+      border-radius: 10px;
+      background: #fafafa;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .speed-options button.active {
+      background: #0f766e;
+      color: white;
+      border-color: #0f766e;
+      font-weight: 700;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      font-size: 16px;
+    }
+
+    .result {
+      margin-top: 36px;
+      padding: 24px;
+      border-radius: 14px;
+      background: #ecfdf5;
+      border-left: 8px solid #0f766e;
+    }
+
+    .result h2 {
+      margin-top: 0;
+      font-size: 24px;
+    }
+
+    .facility {
+      font-size: 26px;
+      font-weight: 800;
+      color: #0f766e;
+      margin: 12px 0;
+    }
+
+    .reason {
+      line-height: 1.8;
+      color: #333;
+    }
+
+    .warning {
+      margin-top: 20px;
+      padding: 16px;
+      border-radius: 10px;
+      background: #fff7ed;
+      border-left: 6px solid #f97316;
+      line-height: 1.7;
+    }
+
+    .note {
+      margin-top: 28px;
+      font-size: 14px;
+      color: #777;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>德國行人穿越設施判斷工具</h1>
+
+    <p class="description">
+      這是一個根據德國行人穿越設施設置邏輯製作的簡化互動工具。
+      請調整車流量、人流量與速限，系統會給出初步建議。
+    </p>
+
+    <div class="control-group">
+      <label for="carFlow">
+        車流量：<span class="value" id="carFlowValue">500</span> 輛/小時
+      </label>
+      <input
+        type="range"
+        id="carFlow"
+        min="0"
+        max="2000"
+        step="50"
+        value="500"
+      />
+    </div>
+
+    <div class="control-group">
+      <label for="pedFlow">
+        行人量：<span class="value" id="pedFlowValue">100</span> 人/小時
+      </label>
+      <input
+        type="range"
+        id="pedFlow"
+        min="0"
+        max="500"
+        step="10"
+        value="100"
+      />
+    </div>
+
+    <div class="control-group">
+      <label>速限</label>
+      <div class="speed-options">
+        <button class="speed-btn" data-speed="30">30 km/h</button>
+        <button class="speed-btn active" data-speed="50">50 km/h</button>
+        <button class="speed-btn" data-speed="70">70 km/h</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <label>補充條件</label>
+
+      <div class="checkbox-row">
+        <input type="checkbox" id="clearNeed" checked />
+        <label for="clearNeed">有明確穿越需求</label>
+      </div>
+
+      <div class="checkbox-row">
+        <input type="checkbox" id="vulnerableUsers" />
+        <label for="vulnerableUsers">有兒童、老人、身障者等高保護需求</label>
+      </div>
+
+      <div class="checkbox-row">
+        <input type="checkbox" id="centralMedian" />
+        <label for="centralMedian">可設置中央分隔島 / 庇護島</label>
+      </div>
+    </div>
+
+    <div class="result">
+      <h2>建議結果</h2>
+      <div class="facility" id="facilityResult">中央分隔島 / 庇護島</div>
+      <div class="reason" id="reasonText"></div>
+
+      <div class="warning">
+        注意：這是根據圖表與文字條件建立的簡化判斷工具。
+        實際設計仍需檢查視距、照明、停車干擾、車道數、路口距離、行人等待空間與地方規範。
+      </div>
+    </div>
+
+    <p class="note">
+      參考邏輯：車流量、人流量、速限與特殊保護需求會影響是否需要行人穿越設施，以及應採用中央庇護島、實體交通寧靜、斑馬線、號誌或立體穿越。
+    </p>
+  </div>
+
+  <script>
+    const carFlowSlider = document.getElementById("carFlow");
+    const pedFlowSlider = document.getElementById("pedFlow");
+
+    const carFlowValue = document.getElementById("carFlowValue");
+    const pedFlowValue = document.getElementById("pedFlowValue");
+
+    const facilityResult = document.getElementById("facilityResult");
+    const reasonText = document.getElementById("reasonText");
+
+    const clearNeedCheckbox = document.getElementById("clearNeed");
+    const vulnerableUsersCheckbox = document.getElementById("vulnerableUsers");
+    const centralMedianCheckbox = document.getElementById("centralMedian");
+
+    const speedButtons = document.querySelectorAll(".speed-btn");
+
+    let speedLimit = 50;
+
+    speedButtons.forEach(button => {
+      button.addEventListener("click", () => {
+        speedButtons.forEach(btn => btn.classList.remove("active"));
+        button.classList.add("active");
+
+        speedLimit = Number(button.dataset.speed);
+        updateResult();
+      });
+    });
+
+    carFlowSlider.addEventListener("input", updateResult);
+    pedFlowSlider.addEventListener("input", updateResult);
+    clearNeedCheckbox.addEventListener("change", updateResult);
+    vulnerableUsersCheckbox.addEventListener("change", updateResult);
+    centralMedianCheckbox.addEventListener("change", updateResult);
+
+    function updateResult() {
+      const carFlow = Number(carFlowSlider.value);
+      const pedFlow = Number(pedFlowSlider.value);
+
+      const hasClearNeed = clearNeedCheckbox.checked;
+      const hasVulnerableUsers = vulnerableUsersCheckbox.checked;
+      const hasCentralMedian = centralMedianCheckbox.checked;
+
+      carFlowValue.textContent = carFlow;
+      pedFlowValue.textContent = pedFlow;
+
+      let facility = "";
+      let reason = "";
+
+      // 1. 沒有明確穿越需求
+      if (!hasClearNeed && !hasVulnerableUsers) {
+        facility = "通常不需要特殊穿越設施";
+        reason = `
+          目前設定為沒有明確穿越需求，且沒有特別保護對象。
+          因此通常不需要設置特殊行人穿越設施。
+          但仍可依都市設計、行人動線或交通寧靜需求進一步評估。
+        `;
+      }
+
+      // 2. 30 km/h 低速區
+      else if (speedLimit === 30 && carFlow <= 500 && !hasVulnerableUsers) {
+        facility = "通常不需要特殊穿越設施";
+        reason = `
+          速限為 30 km/h，且車流量不超過 500 輛/小時。
+          依圖中文字條件，這種情況下通常不需要特殊穿越設施。
+          可優先考慮路幅縮窄、抬高鋪面、視覺減速或交通寧靜設計。
+        `;
+      }
+
+      // 3. 50 km/h 低車流
+      else if (speedLimit === 50 && carFlow <= 250 && !hasVulnerableUsers) {
+        facility = "通常不需要特殊穿越設施";
+        reason = `
+          速限為 50 km/h，且車流量不超過 250 輛/小時。
+          依圖中文字條件，通常不需要特殊穿越設施。
+          但若行人量高、視距差或有特殊保護對象，仍應重新評估。
+        `;
+      }
+
+      // 4. 速限 70 或高車流：偏向號誌或立體化
+      else if (speedLimit >= 70 && carFlow > 500) {
+        facility = "號誌化穿越或立體穿越";
+        reason = `
+          速限高於 50 km/h，且車流量超過 500 輛/小時。
+          依圖中文字條件，這時穿越設施已屬必要。
+          不宜只用單純斑馬線，應優先考慮號誌、實體庇護設施，或在特殊情況下考慮地下道 / 天橋。
+        `;
+      }
+
+      // 5. 50 km/h 且車流非常高
+      else if (speedLimit === 50 && carFlow > 1000) {
+        facility = "號誌化穿越或行人穿越道 + 實體措施";
+        reason = `
+          速限為 50 km/h，且車流量超過 1000 輛/小時。
+          依圖中文字條件，穿越設施是必要的。
+          若行人量高，建議考慮號誌化；若有中央庇護島，則可分段處理穿越風險。
+        `;
+      }
+
+      // 6. 行人量很高
+      else if (pedFlow >= 300 && carFlow >= 500) {
+        facility = "行人穿越道 + 實體措施";
+        reason = `
+          行人量已達高水準，且車流量也不低。
+          單純提醒型設施可能不足，建議使用行人穿越道並搭配實體措施，
+          例如中央庇護島、抬高平台、縮窄車道或其他降低車速的設計。
+        `;
+      }
+
+      // 7. 有特殊保護對象
+      else if (hasVulnerableUsers) {
+        facility = "實體保護型穿越設施";
+        reason = `
+          因為有兒童、老人、身障者等高保護需求，
+          即使車流量不是最高，也建議設置較明確的穿越設施。
+          可考慮庇護島、抬高穿越道、平台、斑馬線或號誌，
+          並加強視距、照明與無障礙設計。
+        `;
+      }
+
+      // 8. 可設中央島
+      else if (hasCentralMedian && carFlow >= 500) {
+        facility = "中央分隔島 / 庇護島";
+        reason = `
+          目前車流量已有一定程度，且可設置中央分隔島。
+          圖上也提到，若有中央分隔島，可使用較高方向尖峰車流作為判斷基準。
+          中央庇護島可以把一次穿越拆成兩段，降低行人一次判斷雙向車流的壓力。
+        `;
+      }
+
+      // 9. 中等車流與中等行人量
+      else if (carFlow >= 500 && pedFlow >= 50) {
+        facility = "行人穿越道 / 斑馬線";
+        reason = `
+          車流量與行人量皆達到中等水準，已有設置明確穿越設施的必要性。
+          可考慮行人穿越道或斑馬線，但需進一步檢查視距、照明、停車干擾與車速條件。
+        `;
+      }
+
+      // 10. 預設情況
+      else {
+        facility = "交通寧靜或簡易穿越改善";
+        reason = `
+          目前條件未達高強度穿越設施的門檻。
+          可先考慮縮窄車道、改善視距、設置行人等待空間、降低轉彎半徑，
+          或使用鋪面變化提醒駕駛注意行人。
+        `;
+      }
+
+      facilityResult.textContent = facility;
+      reasonText.innerHTML = reason;
+    }
+
+    updateResult();
+  </script>
+</body>
+</html>
