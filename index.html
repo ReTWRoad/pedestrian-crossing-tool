@@ -1,368 +1,589 @@
-<!DOCTYPE html>
-<html lang="zh-Hant">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>德國行人穿越設施判斷工具</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>德國行人穿越設施判斷工具</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+  /* Layout: asphalt header band with zebra stripes → inputs | result, then the live nomogram full width */
+  :root {
+    --bg: #f2f2f0;
+    --surface: #ffffff;
+    --ink: #17202a;
+    --muted: #5a6674;
+    --line: #d6dce3;
+    --grid: #e3e8ed;
+    --accent: #1b5cab;        /* German sign blue (Zeichen 350) */
+    --accent-soft: #dce8f6;
+    --asphalt: #e6e6e3;
+    --asphalt-ink: #1d2329;
+    --stripe: #ffffff;
+    --warn-bg: #fff4e5;
+    --warn-line: #c9741a;
+    --good: #1f7a4d;
 
-  <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif;
-      background: #f4f4f4;
-      margin: 0;
-      padding: 32px;
-      color: #222;
-    }
+    --f-display: "Barlow Condensed", "Arial Narrow", "Noto Sans TC", sans-serif;
+    --f-body: "Noto Sans TC", -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif;
+  }
+  /* Single light look: gray-white page in every viewer theme */
+  :root { color-scheme: light; }
 
-    .container {
-      max-width: 900px;
-      margin: 0 auto;
-      background: white;
-      border-radius: 16px;
-      padding: 32px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.08);
-    }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--f-body);
+    font-size: 15px;
+    line-height: 1.6;
+  }
 
-    h1 {
-      margin-top: 0;
-      font-size: 28px;
-    }
+  .band { background: var(--asphalt); color: var(--asphalt-ink); position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
+  .band::after {
+    content: "";
+    position: absolute; right: 0; top: 0; bottom: 0;
+    width: min(42%, 420px);
+    background: repeating-linear-gradient(90deg, var(--stripe) 0 22px, transparent 22px 44px);
+    opacity: .85;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 60%);
+            mask-image: linear-gradient(90deg, transparent, #000 60%);
+  }
+  .wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .band .wrap { padding-block: 28px 26px; position: relative; z-index: 1; }
+  .eyebrow { font-family: var(--f-display); font-weight: 600; letter-spacing: .14em; text-transform: uppercase; font-size: 13px; opacity: .7; }
+  h1 { margin: 4px 0 8px; font-size: clamp(24px, 4vw, 34px); font-weight: 900; line-height: 1.25; text-wrap: balance; }
+  .lede { margin: 0; max-width: 64ch; opacity: .82; font-size: 14.5px; }
+  .credit { margin-top: 10px; font-size: 13px; opacity: .6; }
 
-    .description {
-      line-height: 1.7;
-      color: #555;
-      margin-bottom: 32px;
-    }
+  main.wrap { padding-block: 24px 40px; display: flex; flex-direction: column; gap: 24px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 24px; align-items: start; }
+  @media (max-width: 880px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 
-    .control-group {
-      margin-bottom: 28px;
-    }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; min-width: 0; }
+  .stack { display: flex; flex-direction: column; gap: 22px; }
 
-    label {
-      display: block;
-      font-weight: 700;
-      margin-bottom: 8px;
-    }
+  .field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .label { font-weight: 700; font-size: 14px; }
+  .num { display: inline-flex; align-items: baseline; gap: 4px; }
+  .num input {
+    width: 4.2em;
+    font: 700 24px/1 var(--f-display);
+    color: var(--accent);
+    background: transparent;
+    border: none;
+    border-bottom: 2px dashed var(--line);
+    text-align: right;
+    padding: 0 2px;
+    font-variant-numeric: tabular-nums;
+  }
+  .num input:focus { outline: none; border-bottom-color: var(--accent); }
+  .num .unit { color: var(--muted); font-size: 13px; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
+  .scale { display: flex; justify-content: space-between; font: 500 12px var(--f-display); color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .help { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
 
-    input[type="range"] {
-      width: 100%;
-    }
+  .speeds { display: flex; gap: 12px; }
+  .speed {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 10px 4px 8px; border: 1px solid var(--line); border-radius: 10px;
+    background: transparent; color: var(--ink); cursor: pointer; font: inherit;
+  }
+  .speed .sign {
+    width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
+    background: #ffffff; border: 5px solid #c8102e; color: #111111;
+    font: 700 20px/1 var(--f-display); transition: transform .15s ease;
+  }
+  .speed small { font-size: 12px; color: var(--muted); }
+  .speed[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .speed[aria-pressed="true"] .sign { transform: scale(1.08); }
+  .speed:focus-visible, .toggle:focus-within, .ghost:focus-visible, .nomo-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-    .value {
-      font-size: 18px;
-      font-weight: 700;
-      color: #0f766e;
-    }
+  .toggle { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; font-size: 14px; position: relative; }
+  .toggle input { position: absolute; opacity: 0; pointer-events: none; }
+  .switch { flex: none; width: 34px; height: 20px; border-radius: 10px; background: var(--line); position: relative; transition: background .15s; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); transition: transform .15s; }
+  .toggle input:checked + .switch { background: var(--accent); }
+  .toggle input:checked + .switch::after { transform: translateX(14px); }
+  .sub { margin-top: 12px; padding-left: 14px; border-left: 2px solid var(--accent-soft); }
 
-    .speed-options {
-      display: flex;
-      gap: 12px;
-      margin-top: 8px;
-    }
+  .ghost {
+    align-self: flex-start;
+    font: 500 13px var(--f-body); color: var(--accent);
+    background: transparent; border: 1px solid var(--line); border-radius: 999px;
+    padding: 6px 14px; cursor: pointer;
+  }
+  .ghost:hover { border-color: var(--accent); }
 
-    .speed-options button {
-      flex: 1;
-      padding: 12px;
-      border: 1px solid #ccc;
-      border-radius: 10px;
-      background: #fafafa;
-      font-size: 16px;
-      cursor: pointer;
-    }
+  /* Result */
+  .result { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-width: 0; }
+  .result-top { padding: 20px 20px 16px; }
+  .result-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 13px; color: var(--muted); }
+  .path { font-family: var(--f-display); font-size: 14px; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+  .headline { margin: 8px 0 6px; font-size: clamp(21px, 3vw, 28px); font-weight: 900; line-height: 1.3; text-wrap: balance; }
+  .verdict { margin: 0; max-width: 64ch; }
 
-    .speed-options button.active {
-      background: #0f766e;
-      color: white;
-      border-color: #0f766e;
-      font-weight: 700;
-    }
+  .options { list-style: none; margin: 0; padding: 4px 20px 16px; display: flex; flex-direction: column; gap: 2px; }
+  .options li { display: grid; grid-template-columns: minmax(0, 1fr) 120px 56px; gap: 12px; align-items: center; padding: 7px 0; border-top: 1px solid var(--grid); font-size: 14px; }
+  .options li:first-child { border-top: none; }
+  .options .name small { display: block; color: var(--muted); font-size: 12px; line-height: 1.4; }
+  .bar { height: 8px; border-radius: 4px; background: var(--grid); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width .2s; }
+  .tag { font-size: 12px; text-align: right; color: var(--muted); }
+  .options li.fit .name { font-weight: 700; }
+  .options li.fit .tag { color: var(--good); font-weight: 700; }
+  .options li.maybe .tag { color: var(--ink); }
+  .options li.out .bar i { opacity: .35; }
+  @media (max-width: 520px) {
+    .options li { grid-template-columns: minmax(0, 1fr) 52px; }
+    .options .bar { grid-column: 1 / -1; grid-row: 2; }
+  }
+  .warning { margin: 0; padding: 12px 20px; background: var(--warn-bg); border-top: 1px solid var(--line); font-size: 13px; line-height: 1.7; }
+  .warning b { color: var(--warn-line); }
 
-    .checkbox-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 12px;
-      font-size: 16px;
-    }
+  /* Nomogram */
+  .nomo-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .nomo-head h2 { margin: 0; font-size: 17px; }
+  .hint { font-size: 12.5px; color: var(--muted); }
+  .nomo-scroll { overflow-x: auto; border-radius: 6px; }
+  .nomo-inner { min-width: 700px; position: relative; touch-action: none; }
+  canvas { display: block; width: 100%; cursor: crosshair; }
+  .caption { margin: 12px 0 0; font-size: 12.5px; color: var(--muted); }
 
-    .result {
-      margin-top: 36px;
-      padding: 24px;
-      border-radius: 14px;
-      background: #ecfdf5;
-      border-left: 8px solid #0f766e;
-    }
+  .notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px 28px; }
+  .notes h3 { margin: 0 0 6px; font-size: 14px; }
+  .notes p, .notes ol { margin: 0; font-size: 13.5px; color: var(--muted); }
+  .notes ol { padding-left: 1.4em; }
 
-    .result h2 {
-      margin-top: 0;
-      font-size: 24px;
-    }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
 
-    .facility {
-      font-size: 26px;
-      font-weight: 800;
-      color: #0f766e;
-      margin: 12px 0;
-    }
-
-    .reason {
-      line-height: 1.8;
-      color: #333;
-    }
-
-    .warning {
-      margin-top: 20px;
-      padding: 16px;
-      border-radius: 10px;
-      background: #fff7ed;
-      border-left: 6px solid #f97316;
-      line-height: 1.7;
-    }
-
-    .note {
-      margin-top: 28px;
-      font-size: 14px;
-      color: #777;
-      line-height: 1.6;
-    }
-  </style>
-</head>
-
-<body>
-  <div class="container">
+<header class="band">
+  <div class="wrap">
+    <div class="eyebrow">Fußgängerüberquerung · 列線圖判讀</div>
     <h1>德國行人穿越設施判斷工具</h1>
+    <p class="lede">依德國雙車道道路（車道總寬 8.50 m 以下）行人穿越設施選擇列線圖製作。輸入尖峰小時車流量、行人量與速限，工具會沿著圖表的讀圖路徑，告訴你哪些穿越設施落在適用範圍內。</p>
+    <div class="credit">網頁設計 by 標線改造台灣路</div>
+  </div>
+</header>
 
-    <p class="description">
-      這是一個根據德國行人穿越設施設置邏輯製作的簡化互動工具。
-      請調整車流量、人流量與速限，系統會給出初步建議。
-      網頁設計 by 標線改造台灣路
-    </p>
-
-    <div class="control-group">
-      <label for="carFlow">
-        車流量：<span class="value" id="carFlowValue">500</span> 輛/小時
-      </label>
-      <input
-        type="range"
-        id="carFlow"
-        min="0"
-        max="2000"
-        step="50"
-        value="500"
-      />
-    </div>
-
-    <div class="control-group">
-      <label for="pedFlow">
-        行人量：<span class="value" id="pedFlowValue">100</span> 人/小時
-      </label>
-      <input
-        type="range"
-        id="pedFlow"
-        min="0"
-        max="500"
-        step="10"
-        value="100"
-      />
-    </div>
-
-    <div class="control-group">
-      <label>速限</label>
-      <div class="speed-options">
-        <button class="speed-btn" data-speed="30">30 km/h</button>
-        <button class="speed-btn active" data-speed="50">50 km/h</button>
-        <button class="speed-btn" data-speed="70">70 km/h</button>
-      </div>
-    </div>
-
-    <div class="control-group">
-      <label>補充條件</label>
-
-      <div class="checkbox-row">
-        <input type="checkbox" id="clearNeed" checked />
-        <label for="clearNeed">有明確穿越需求</label>
+<main class="wrap">
+  <div class="grid">
+    <section class="panel stack" aria-label="輸入條件">
+      <div>
+        <div class="field-head">
+          <label class="label" for="veh">尖峰小時車流量（斷面）</label>
+          <span class="num"><input id="vehNum" type="number" min="0" max="2000" step="10" value="750" aria-label="車流量數值"><span class="unit">輛/時</span></span>
+        </div>
+        <input type="range" id="veh" min="0" max="2000" step="10" value="750">
+        <div class="scale"><span>0</span><span>500</span><span>1000</span><span>1500</span><span>2000</span></div>
       </div>
 
-      <div class="checkbox-row">
-        <input type="checkbox" id="vulnerableUsers" />
-        <label for="vulnerableUsers">有兒童、老人、身障者等高保護需求</label>
+      <div>
+        <div class="field-head">
+          <label class="label" for="ped">尖峰小時行人量</label>
+          <span class="num"><input id="pedNum" type="number" min="50" max="500" step="10" value="100" aria-label="行人量數值"><span class="unit">人/時</span></span>
+        </div>
+        <input type="range" id="ped" min="50" max="500" step="10" value="100">
+        <div class="scale"><span>50</span><span>100</span><span>200</span><span>300</span><span>400</span><span>500</span></div>
+        <p class="help">圖表只畫出 50、100、300、500 人/時四條曲線，中間值依對數比例內插。</p>
       </div>
 
-      <div class="checkbox-row">
-        <input type="checkbox" id="centralMedian" />
-        <label for="centralMedian">可設置中央分隔島 / 庇護島</label>
+      <div>
+        <div class="field-head"><span class="label" id="speedLabel">速限 V<sub>zul</sub></span></div>
+        <div class="speeds" role="group" aria-labelledby="speedLabel">
+          <button type="button" class="speed" id="speed30" data-speed="30" aria-pressed="false"><span class="sign">30</span><small>km/h</small></button>
+          <button type="button" class="speed" id="speed50" data-speed="50" aria-pressed="true"><span class="sign">50</span><small>km/h</small></button>
+          <button type="button" class="speed" id="speed70" data-speed="70" aria-pressed="false"><span class="sign">70</span><small>km/h</small></button>
+        </div>
       </div>
-    </div>
 
-    <div class="result">
-      <h2>建議結果</h2>
-      <div class="facility" id="facilityResult">中央分隔島 / 庇護島</div>
-      <div class="reason" id="reasonText"></div>
-
-      <div class="warning">
-        注意：這是根據圖表與文字條件建立的簡化判斷工具。
-        實際設計仍需檢查視距、照明、停車干擾、車道數、路口距離、行人等待空間與地方規範。
+      <div>
+        <label class="toggle"><input type="checkbox" id="median"><span class="switch"></span>設置中央分隔島後重新檢核</label>
+        <div class="sub" id="dirBox" hidden>
+          <div class="field-head">
+            <label class="label" for="dir">較高方向的尖峰車流</label>
+            <span class="num"><input id="dirNum" type="number" min="0" max="2000" step="10" value="420" aria-label="單向車流數值"><span class="unit">輛/時</span></span>
+          </div>
+          <input type="range" id="dir" min="0" max="2000" step="10" value="420">
+          <p class="help">有中央分隔島時，行人分兩段穿越，列線圖改用較高方向的尖峰車流判讀。</p>
+        </div>
       </div>
-    </div>
 
-    <p class="note">
-      參考邏輯：車流量、人流量、速限與特殊保護需求會影響是否需要行人穿越設施，以及應採用中央庇護島、實體交通寧靜、斑馬線、號誌或立體穿越。
-    </p>
+      <button type="button" class="ghost" id="example">載入圖表範例：750 輛 · 100 人 · 50 km/h</button>
+    </section>
+
+    <section class="result" aria-live="polite">
+      <div class="result-top">
+        <div class="result-meta"><span>判讀結果</span><span class="path" id="path"></span></div>
+        <div class="headline" id="headline"></div>
+        <p class="verdict" id="verdict"></p>
+      </div>
+      <ul class="options" id="options"></ul>
+      <p class="warning"><b>注意</b>　曲線與適用區間是從原圖描繪的近似值，邊界附近的結果請回到原圖確認。實際設計仍需檢查視距、照明、停車干擾、路口距離、行人等待空間與地方規範。</p>
+    </section>
   </div>
 
-  <script>
-    const carFlowSlider = document.getElementById("carFlow");
-    const pedFlowSlider = document.getElementById("pedFlow");
+  <section class="panel">
+    <div class="nomo-head">
+      <h2>選擇列線圖</h2>
+      <span class="hint">讀法：① 車流量往上 → ② 碰到行人量曲線後往左 → ③ 碰到速限曲線後往下，看穿過哪些設施色帶。在右上象限點擊或拖曳可直接設定車流與行人量。</span>
+    </div>
+    <div class="nomo-scroll" id="nomoScroll" tabindex="0" aria-label="選擇列線圖，可用方向鍵調整車流量與行人量">
+      <div class="nomo-inner" id="nomoInner"><canvas id="nomo"></canvas></div>
+    </div>
+    <p class="caption">依「雙車道道路穿越設施選擇圖（車道總寬 8.50 m 以下）」重繪。色帶越深代表越適合，淺色漸層是過渡範圍。</p>
+  </section>
 
-    const carFlowValue = document.getElementById("carFlowValue");
-    const pedFlowValue = document.getElementById("pedFlowValue");
+  <section class="panel notes">
+    <div>
+      <h3>設施選項說明</h3>
+      <ol type="a">
+        <li>中央分隔（庇護島或分隔帶）。以單一方向尖峰車流重新判讀後若落在「無需設施」，就不需要其他措施。</li>
+        <li>不具優先權的交通工程措施，例如平台、抬高鋪面。</li>
+        <li>行人穿越道（斑馬線）。</li>
+        <li>行人穿越道搭配實體措施。</li>
+      </ol>
+    </div>
+    <div>
+      <h3>圖表範例</h3>
+      <p>斷面尖峰車流 750 輛/時、尖峰行人 100 人/時、速限 50 km/h。往下讀取會穿過中央分隔島、無優先權實體措施、斑馬線，以及斑馬線搭配實體措施的深色區段。</p>
+    </div>
+  </section>
+</main>
 
-    const facilityResult = document.getElementById("facilityResult");
-    const reasonText = document.getElementById("reasonText");
+<script>
+(() => {
+  // ---------- Digitised nomogram ----------
+  // Right quadrant: pedestrian curves give an index height u (0–10 grid rows) for a vehicle flow.
+  // Each curve is a logistic in veh/h, pinned to u = 0 at 0 veh/h.
+  const PED_CURVES = [
+    { ped: 50,  mid: 1240, s: 130 },
+    { ped: 100, mid: 950,  s: 118 },
+    { ped: 300, mid: 710,  s: 75 },
+    { ped: 500, mid: 386,  s: 55 },
+  ];
+  // Left quadrant: speed curves map u to a horizontal position w (0 at the origin, 6 at the far left).
+  const SPEED_CURVES = {
+    30: [[0, 0], [1.02, .65], [2.75, 1.33], [4.91, 1.89], [7.08, 2.34], [8.05, 2.63], [10, 2.82]],
+    50: [[0, 0], [.48, .99], [1.49, 1.70], [3.07, 2.29], [5.02, 3.02], [7.94, 3.82], [10, 4.16]],
+    70: [[0, 2.93], [1.02, 3.02], [2.10, 3.14], [3.18, 3.48], [4.26, 3.93], [5.67, 4.61], [7.19, 5.29], [10, 5.97]],
+  };
+  // Provision bands below the chart, as trapezoids on w: [fade-in start, full, full end, fade-out end].
+  const BANDS = [
+    { key: "none",      name: "無需設施",           desc: "No measures required",              t: [-1, -.5, .25, 1.08] },
+    { key: "median",    name: "中央分隔島 / 庇護島", desc: "a) 分隔島或分隔帶",                 t: [.44, 1.66, 2.68, 3.99] },
+    { key: "physical",  name: "無優先權實體措施",     desc: "b) 平台、抬高鋪面",                 t: [.53, 1.10, 1.66, 2.14] },
+    { key: "zebra",     name: "斑馬線",             desc: "c) 行人穿越道 Zebrastreifen",        t: [.53, 1.04, 1.61, 1.95] },
+    { key: "zebraphys", name: "斑馬線 + 實體措施",    desc: "d) 行人穿越道搭配實體措施",          t: [.53, 1.21, 2.00, 2.65] },
+    { key: "signal",    name: "行人號誌",           desc: "Traffic signal",                    t: [1.80, 2.90, 3.80, 5.06] },
+    { key: "grade",     name: "地下道 / 天橋",       desc: "Under / overpass",                  t: [3.87, 5.50, 7, 7] },
+  ];
+  const W_MAX = 6, U_MAX = 10, VEH_MAX = 2000;
 
-    const clearNeedCheckbox = document.getElementById("clearNeed");
-    const vulnerableUsersCheckbox = document.getElementById("vulnerableUsers");
-    const centralMedianCheckbox = document.getElementById("centralMedian");
+  const L = x => 1 / (1 + Math.exp(-x));
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
 
-    const speedButtons = document.querySelectorAll(".speed-btn");
-
-    let speedLimit = 50;
-
-    speedButtons.forEach(button => {
-      button.addEventListener("click", () => {
-        speedButtons.forEach(btn => btn.classList.remove("active"));
-        button.classList.add("active");
-
-        speedLimit = Number(button.dataset.speed);
-        updateResult();
-      });
-    });
-
-    carFlowSlider.addEventListener("input", updateResult);
-    pedFlowSlider.addEventListener("input", updateResult);
-    clearNeedCheckbox.addEventListener("change", updateResult);
-    vulnerableUsersCheckbox.addEventListener("change", updateResult);
-    centralMedianCheckbox.addEventListener("change", updateResult);
-
-    function updateResult() {
-      const carFlow = Number(carFlowSlider.value);
-      const pedFlow = Number(pedFlowSlider.value);
-
-      const hasClearNeed = clearNeedCheckbox.checked;
-      const hasVulnerableUsers = vulnerableUsersCheckbox.checked;
-      const hasCentralMedian = centralMedianCheckbox.checked;
-
-      carFlowValue.textContent = carFlow;
-      pedFlowValue.textContent = pedFlow;
-
-      let facility = "";
-      let reason = "";
-
-      // 1. 沒有明確穿越需求
-      if (!hasClearNeed && !hasVulnerableUsers) {
-        facility = "通常不需要特殊穿越設施";
-        reason = `
-          目前設定為沒有明確穿越需求，且沒有特別保護對象。
-          因此通常不需要設置特殊行人穿越設施。
-          但仍可依都市設計、行人動線或交通寧靜需求進一步評估。
-        `;
+  const curveU = (c, veh) => {
+    const base = L(-c.mid / c.s);
+    return U_MAX * (L((veh - c.mid) / c.s) - base) / (1 - base);
+  };
+  function uOf(veh, ped) {
+    const p = clamp(ped, 50, 500);
+    let i = 0;
+    while (i < PED_CURVES.length - 2 && p > PED_CURVES[i + 1].ped) i++;
+    const a = PED_CURVES[i], b = PED_CURVES[i + 1];
+    const t = (Math.log(p) - Math.log(a.ped)) / (Math.log(b.ped) - Math.log(a.ped));
+    return lerp(curveU(a, veh), curveU(b, veh), t);
+  }
+  function wOf(u, speed) {
+    const pts = SPEED_CURVES[speed];
+    for (let i = 1; i < pts.length; i++) {
+      if (u <= pts[i][0]) {
+        const [u0, w0] = pts[i - 1], [u1, w1] = pts[i];
+        return lerp(w0, w1, (u - u0) / (u1 - u0));
       }
+    }
+    return pts[pts.length - 1][1];
+  }
+  function fit(t, w) {
+    const [a, b, c, d] = t;
+    if (w <= a || w >= d) return 0;
+    if (w < b) return (w - a) / (b - a);
+    if (w <= c) return 1;
+    return (d - w) / (d - c);
+  }
+  function read(veh, ped, speed) {
+    const u = uOf(veh, ped);
+    const w = clamp(wOf(u, speed), 0, W_MAX);
+    return { u, w, scores: BANDS.map(b => fit(b.t, w)) };
+  }
+  // Inverse used by dragging: which pedestrian volume puts this vehicle flow at height u?
+  function pedFor(veh, u) {
+    let lo = 50, hi = 500;
+    if (uOf(veh, lo) >= u) return lo;
+    if (uOf(veh, hi) <= u) return hi;
+    for (let k = 0; k < 30; k++) {
+      const m = (lo + hi) / 2;
+      (uOf(veh, m) < u ? lo = m : hi = m);
+    }
+    return (lo + hi) / 2;
+  }
 
-      // 2. 30 km/h 低速區
-      else if (speedLimit === 30 && carFlow <= 500 && !hasVulnerableUsers) {
-        facility = "通常不需要特殊穿越設施";
-        reason = `
-          速限為 30 km/h，且車流量不超過 500 輛/小時。
-          依圖中文字條件，這種情況下通常不需要特殊穿越設施。
-          可優先考慮路幅縮窄、抬高鋪面、視覺減速或交通寧靜設計。
-        `;
-      }
+  // ---------- State ----------
+  const $ = id => document.getElementById(id);
+  const el = {
+    veh: $("veh"), vehNum: $("vehNum"), ped: $("ped"), pedNum: $("pedNum"),
+    dir: $("dir"), dirNum: $("dirNum"), median: $("median"), dirBox: $("dirBox"),
+    path: $("path"), headline: $("headline"), verdict: $("verdict"), options: $("options"),
+    canvas: $("nomo"), inner: $("nomoInner"), scroll: $("nomoScroll"), example: $("example"),
+  };
+  const speedBtns = [...document.querySelectorAll(".speed")];
+  const state = { veh: 750, ped: 100, speed: 50, median: false, dir: 420 };
+  const snap = (v, step, lo, hi) => clamp(Math.round(v / step) * step, lo, hi);
+  const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const flow = () => state.median ? state.dir : state.veh;
 
-      // 3. 50 km/h 低車流
-      else if (speedLimit === 50 && carFlow <= 250 && !hasVulnerableUsers) {
-        facility = "通常不需要特殊穿越設施";
-        reason = `
-          速限為 50 km/h，且車流量不超過 250 輛/小時。
-          依圖中文字條件，通常不需要特殊穿越設施。
-          但若行人量高、視距差或有特殊保護對象，仍應重新評估。
-        `;
-      }
+  el.options.innerHTML = BANDS.map(b =>
+    `<li data-key="${b.key}"><span class="name">${b.name}<small>${b.desc}</small></span><span class="bar"><i></i></span><span class="tag"></span></li>`
+  ).join("");
+  const optItems = [...el.options.children];
 
-      // 4. 速限 70 或高車流：偏向號誌或立體化
-      else if (speedLimit >= 70 && carFlow > 500) {
-        facility = "號誌化穿越或立體穿越";
-        reason = `
-          速限高於 50 km/h，且車流量超過 500 輛/小時。
-          依圖中文字條件，這時穿越設施已屬必要。
-          不宜只用單純斑馬線，應優先考慮號誌、實體庇護設施，或在特殊情況下考慮地下道 / 天橋。
-        `;
-      }
+  // ---------- Result text ----------
+  function renderResult(r) {
+    const level = s => s >= 0.66 ? "fit" : s >= 0.25 ? "maybe" : "out";
+    const ranked = BANDS.map((b, i) => ({ b, s: r.scores[i] })).sort((x, y) => y.s - x.s);
+    const fits = ranked.filter(x => level(x.s) === "fit").map(x => x.b);
+    const maybes = ranked.filter(x => level(x.s) === "maybe").map(x => x.b);
+    const top = fits.length ? fits : [ranked[0].b];
+    const names = arr => arr.map(b => b.name).join("、");
 
-      // 5. 50 km/h 且車流非常高
-      else if (speedLimit === 50 && carFlow > 1000) {
-        facility = "號誌化穿越或行人穿越道 + 實體措施";
-        reason = `
-          速限為 50 km/h，且車流量超過 1000 輛/小時。
-          依圖中文字條件，穿越設施是必要的。
-          若行人量高，建議考慮號誌化；若有中央庇護島，則可分段處理穿越風險。
-        `;
-      }
+    el.path.textContent = `① ${flow()} 輛/時 → ② ${state.ped} 人/時 → ③ ${state.speed} km/h`;
 
-      // 6. 行人量很高
-      else if (pedFlow >= 300 && carFlow >= 500) {
-        facility = "行人穿越道 + 實體措施";
-        reason = `
-          行人量已達高水準，且車流量也不低。
-          單純提醒型設施可能不足，建議使用行人穿越道並搭配實體措施，
-          例如中央庇護島、抬高平台、縮窄車道或其他降低車速的設計。
-        `;
-      }
-
-      // 7. 有特殊保護對象
-      else if (hasVulnerableUsers) {
-        facility = "實體保護型穿越設施";
-        reason = `
-          因為有兒童、老人、身障者等高保護需求，
-          即使車流量不是最高，也建議設置較明確的穿越設施。
-          可考慮庇護島、抬高穿越道、平台、斑馬線或號誌，
-          並加強視距、照明與無障礙設計。
-        `;
-      }
-
-      // 8. 可設中央島
-      else if (hasCentralMedian && carFlow >= 500) {
-        facility = "中央分隔島 / 庇護島";
-        reason = `
-          目前車流量已有一定程度，且可設置中央分隔島。
-          圖上也提到，若有中央分隔島，可使用較高方向尖峰車流作為判斷基準。
-          中央庇護島可以把一次穿越拆成兩段，降低行人一次判斷雙向車流的壓力。
-        `;
-      }
-
-      // 9. 中等車流與中等行人量
-      else if (carFlow >= 500 && pedFlow >= 50) {
-        facility = "行人穿越道 / 斑馬線";
-        reason = `
-          車流量與行人量皆達到中等水準，已有設置明確穿越設施的必要性。
-          可考慮行人穿越道或斑馬線，但需進一步檢查視距、照明、停車干擾與車速條件。
-        `;
-      }
-
-      // 10. 預設情況
-      else {
-        facility = "交通寧靜或簡易穿越改善";
-        reason = `
-          目前條件未達高強度穿越設施的門檻。
-          可先考慮縮窄車道、改善視距、設置行人等待空間、降低轉彎半徑，
-          或使用鋪面變化提醒駕駛注意行人。
-        `;
-      }
-
-      facilityResult.textContent = facility;
-      reasonText.innerHTML = reason;
+    if (state.median && top.some(b => b.key === "none")) {
+      el.headline.textContent = "設中央分隔島即可，不需其他措施";
+      el.verdict.textContent = `以較高方向 ${state.dir} 輛/時重新判讀後落在「無需設施」範圍，依圖表說明 a)，設置分隔島或分隔帶後不需再加其他措施。`;
+    } else if (top.length === 1 && top[0].key === "none") {
+      el.headline.textContent = "無需設置穿越設施";
+      el.verdict.textContent = "讀圖位置落在原點附近，車流與行人量都低，一般不需要特別的穿越設施。";
+    } else {
+      el.headline.textContent = names(top);
+      let txt = state.median
+        ? `以較高方向 ${state.dir} 輛/時判讀（已設中央分隔島）。`
+        : `以斷面 ${state.veh} 輛/時判讀。`;
+      txt += fits.length > 1 ? `這 ${fits.length} 種設施都落在深色適用區段內。` : fits.length ? "此位置落在該設施的深色適用區段內。" : "沒有設施落在深色區段，列出最接近的選項。";
+      if (maybes.length) txt += `位於過渡範圍、可一併考慮：${names(maybes)}。`;
+      if (state.speed === 70 && !r.scores[3]) txt += "70 km/h 時斑馬線不在適用範圍內。";
+      el.verdict.textContent = txt;
     }
 
-    updateResult();
-  </script>
-</body>
-</html>
+    optItems.forEach((li, i) => {
+      const s = r.scores[i], lv = level(s);
+      li.className = lv;
+      li.querySelector("i").style.width = Math.round(s * 100) + "%";
+      li.querySelector(".tag").textContent = { fit: "適合", maybe: "可考慮", out: "—" }[lv];
+    });
+  }
+
+  // ---------- Nomogram drawing ----------
+  let G = null;
+  function layout() {
+    const W = el.inner.clientWidth;
+    const top = 30, gap = 22;
+    const topH = Math.round(W * 0.36);
+    const rowH = Math.round(clamp(W * 0.034, 26, 38));
+    const H = top + topH + gap + rowH * BANDS.length + 10;
+    const x0 = 14, xr = W - 18;
+    const xo = Math.round(x0 + (xr - x0) * 0.43);
+    const dpr = window.devicePixelRatio || 1;
+    el.canvas.width = Math.round(W * dpr);
+    el.canvas.height = Math.round(H * dpr);
+    el.canvas.style.height = H + "px";
+    G = { W, H, dpr, x0, xo, xr, yT: top, yA: top + topH, gap, rowH };
+  }
+  const X = {
+    veh: v => G.xo + (v / VEH_MAX) * (G.xr - G.xo),
+    w: w => G.xo - (w / W_MAX) * (G.xo - G.x0),
+    u: u => G.yA - (u / U_MAX) * (G.yA - G.yT),
+    row: i => G.yA + G.gap + i * G.rowH,
+  };
+  function rgba(hex, a) {
+    const h = hex.replace("#", "");
+    const n = parseInt(h.length === 3 ? h.replace(/./g, c => c + c) : h, 16);
+    return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
+  }
+
+  function draw() {
+    if (!G) layout();
+    const ctx = el.canvas.getContext("2d");
+    const { W, H, dpr, x0, xo, xr, yT, yA, rowH } = G;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const ink = cssVar("--ink"), muted = cssVar("--muted"), grid = cssVar("--grid"), line = cssVar("--line"),
+          accent = cssVar("--accent"), surface = cssVar("--surface");
+    const fD = cssVar("--f-display"), fB = cssVar("--f-body");
+    const yEnd = X.row(BANDS.length);
+    const r = read(flow(), state.ped, state.speed);
+
+    // Grid
+    ctx.lineWidth = 1; ctx.strokeStyle = grid;
+    ctx.beginPath();
+    for (let w = 0; w <= W_MAX; w++) { const x = Math.round(X.w(w)) + .5; ctx.moveTo(x, yT); ctx.lineTo(x, yEnd); }
+    for (let v = 250; v <= VEH_MAX; v += 250) { const x = Math.round(X.veh(v)) + .5; ctx.moveTo(x, yT); ctx.lineTo(x, yA); }
+    for (let u = 1; u <= U_MAX; u++) { const y = Math.round(X.u(u)) + .5; ctx.moveTo(x0, y); ctx.lineTo(xr, y); }
+    for (let i = 1; i <= BANDS.length; i++) { const y = Math.round(X.row(i)) + .5; ctx.moveTo(x0, y); ctx.lineTo(xo, y); }
+    ctx.stroke();
+
+    // Axes
+    ctx.strokeStyle = ink; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x0, yA); ctx.lineTo(xr, yA); ctx.moveTo(xo, yT); ctx.lineTo(xo, yEnd); ctx.stroke();
+
+    // Vehicle ticks
+    ctx.fillStyle = muted; ctx.font = `600 13px ${fD}`;
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    for (let v = 500; v <= VEH_MAX; v += 500) ctx.fillText(v, X.veh(v) - (v === VEH_MAX ? 12 : 0), yA + 4);
+    ctx.textAlign = "right"; ctx.font = `500 12px ${fB}`;
+    ctx.fillText("車流量（輛/時）", xr, yT - 22);
+
+    // Pedestrian curves
+    const pedLine = (fn, color, width) => {
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath();
+      for (let v = 0; v <= VEH_MAX; v += 10) { const x = X.veh(v), y = X.u(fn(v)); v ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.stroke();
+    };
+    PED_CURVES.forEach(c => pedLine(v => curveU(c, v), muted, 1));
+    ctx.fillStyle = muted; ctx.font = `600 14px ${fD}`; ctx.textBaseline = "middle"; ctx.textAlign = "center";
+    PED_CURVES.forEach(c => {
+      const v = c.mid + c.s * 0.35;
+      ctx.fillStyle = surface; ctx.fillRect(X.veh(v) - 15, X.u(5.6) - 9, 30, 18);
+      ctx.fillStyle = muted; ctx.fillText(c.ped, X.veh(v), X.u(5.6));
+    });
+    ctx.textAlign = "right"; ctx.font = `500 12px ${fB}`;
+    ctx.fillText("行人/時", xr, X.u(5.6) + 22);
+    if (!PED_CURVES.some(c => c.ped === state.ped)) pedLine(v => uOf(v, state.ped), accent, 1.5);
+
+    // Speed curves
+    Object.entries(SPEED_CURVES).forEach(([sp, pts]) => {
+      const active = +sp === state.speed;
+      ctx.strokeStyle = active ? accent : ink;
+      ctx.globalAlpha = active ? 1 : .55;
+      ctx.lineWidth = active ? 3 : 2;
+      ctx.beginPath();
+      for (let u = 0; u <= U_MAX + 1e-9; u += 0.1) { const x = X.w(wOf(u, +sp)), y = X.u(u); u ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      const lx = X.w(wOf(8.6, +sp)) + 6;
+      ctx.font = `700 15px ${fD}`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillStyle = surface; ctx.fillRect(lx - 3, X.u(8.6) - 10, sp === "30" ? 62 : 26, 20);
+      ctx.fillStyle = active ? accent : ink;
+      ctx.fillText(sp === "30" ? "30 km/h" : sp, lx, X.u(8.6));
+    });
+    ctx.fillStyle = muted; ctx.font = `500 12px ${fB}`; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    ctx.fillText("速限 Vzul", x0, yT - 10);
+
+    // Provision bands
+    BANDS.forEach((b, i) => {
+      const y = X.row(i), hit = r.scores[i] > 0;
+      const [a, bb, c, d] = b.t.map(w => clamp(w, 0, W_MAX));
+      const xa = X.w(a), xd = X.w(d);
+      const base = hit ? accent : ink;
+      const g = ctx.createLinearGradient(xa, 0, xd, 0);
+      const span = d - a || 1;
+      const peak = hit ? .95 : .55;
+      g.addColorStop(0, rgba(base, b.t[0] < 0 ? peak : 0));
+      g.addColorStop(clamp((bb - a) / span, 0, 1), rgba(base, peak));
+      g.addColorStop(clamp((c - a) / span, 0, 1), rgba(base, peak));
+      g.addColorStop(1, rgba(base, b.t[3] > W_MAX ? peak : 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(Math.min(xa, xd), y + rowH * .2, Math.abs(xd - xa), rowH * .6);
+
+      ctx.fillStyle = hit ? ink : muted;
+      ctx.font = `${hit ? 700 : 500} 12.5px ${fB}`;
+      ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillText(b.name, xo + 10, y + rowH / 2 + (i === 0 ? 0 : 0));
+    });
+
+    // Reading path ① → ② → ③ → down
+    const px1 = X.veh(flow()), py = X.u(r.u), px3 = X.w(r.w);
+    ctx.strokeStyle = accent; ctx.lineWidth = 2.5; ctx.lineJoin = "round";
+    ctx.beginPath(); ctx.moveTo(px1, yA); ctx.lineTo(px1, py); ctx.lineTo(px3, py); ctx.lineTo(px3, yEnd); ctx.stroke();
+    const mark = (x, y, n) => {
+      ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI * 2);
+      ctx.fillStyle = surface; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = accent; ctx.stroke();
+      ctx.fillStyle = accent; ctx.font = `700 13px ${fD}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(n, x, y + .5);
+    };
+    mark(px1, yA, "1"); mark(px1, py, "2"); mark(px3, py, "3");
+
+    ctx.strokeStyle = line; ctx.lineWidth = 1;
+    ctx.strokeRect(x0 + .5, yT + .5, xr - x0 - 1, yEnd - yT - 1);
+    G.read = r;
+  }
+
+  // ---------- Update ----------
+  function render() {
+    el.veh.value = el.vehNum.value = state.veh;
+    el.ped.value = el.pedNum.value = state.ped;
+    el.dir.value = el.dirNum.value = state.dir;
+    el.median.checked = state.median;
+    el.dirBox.hidden = !state.median;
+    speedBtns.forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.speed === state.speed)));
+    renderResult(read(flow(), state.ped, state.speed));
+    draw();
+  }
+
+  el.veh.addEventListener("input", () => { state.veh = +el.veh.value; render(); });
+  el.ped.addEventListener("input", () => { state.ped = +el.ped.value; render(); });
+  el.dir.addEventListener("input", () => { state.dir = +el.dir.value; render(); });
+  el.vehNum.addEventListener("change", () => { state.veh = snap(+el.vehNum.value || 0, 10, 0, VEH_MAX); render(); });
+  el.pedNum.addEventListener("change", () => { state.ped = snap(+el.pedNum.value || 0, 10, 50, 500); render(); });
+  el.dirNum.addEventListener("change", () => { state.dir = snap(+el.dirNum.value || 0, 10, 0, VEH_MAX); render(); });
+  el.median.addEventListener("change", () => {
+    state.median = el.median.checked;
+    if (state.median && state.dir > state.veh) state.dir = snap(state.veh * 0.56, 10, 0, VEH_MAX);
+    render();
+  });
+  speedBtns.forEach(b => b.addEventListener("click", () => { state.speed = +b.dataset.speed; render(); }));
+  el.example.addEventListener("click", () => { Object.assign(state, { veh: 750, ped: 100, speed: 50, median: false }); render(); });
+
+  function pick(e) {
+    const rect = el.canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    if (x < G.xo || y > G.yA + 6 || y < G.yT - 6) return false;
+    const veh = snap(((x - G.xo) / (G.xr - G.xo)) * VEH_MAX, 10, 0, VEH_MAX);
+    const u = clamp((G.yA - y) / (G.yA - G.yT) * U_MAX, 0, U_MAX);
+    if (state.median) state.dir = veh; else state.veh = veh;
+    state.ped = snap(pedFor(veh, u), 10, 50, 500);
+    render();
+    return true;
+  }
+  let dragging = false;
+  el.canvas.addEventListener("pointerdown", e => {
+    if (pick(e)) { dragging = true; el.canvas.setPointerCapture(e.pointerId); }
+  });
+  el.canvas.addEventListener("pointermove", e => { if (dragging) pick(e); });
+  ["pointerup", "pointercancel"].forEach(t => el.canvas.addEventListener(t, () => { dragging = false; }));
+  el.scroll.addEventListener("keydown", e => {
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const k = e.shiftKey ? 5 : 1;
+    const key = state.median ? "dir" : "veh";
+    state[key] = clamp(state[key] + d[0] * 10 * k, 0, VEH_MAX);
+    state.ped = clamp(state.ped + d[1] * 10 * k, 50, 500);
+    render();
+  });
+
+  new ResizeObserver(() => { layout(); draw(); }).observe(el.inner);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+  new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  if (document.fonts) document.fonts.ready.then(draw);
+
+  render();
+})();
+</script>
